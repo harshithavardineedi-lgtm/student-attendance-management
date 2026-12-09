@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance - Student Attendance Management</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="app-container">
+
+  <div class="mobile-topbar">
+    <span class="brand">🎓 Attendance Management</span>
+    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+  </div>
+
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">🎓 Attendance Management</div>
+    <ul class="sidebar-nav">
+      <li><a href="{{ url_for('index') }}" class="{{ 'active' if active_page == 'dashboard' else '' }}">🏠 Dashboard</a></li>
+      <li><a href="{{ url_for('students') }}" class="{{ 'active' if active_page == 'students' else '' }}">👨‍🎓 Students</a></li>
+      <li><a href="{{ url_for('attendance') }}" class="{{ 'active' if active_page == 'attendance' else '' }}">✅ Attendance</a></li>
+      <li><a href="{{ url_for('reports') }}" class="{{ 'active' if active_page == 'reports' else '' }}">📊 Reports</a></li>
+    </ul>
+  </aside>
+
+  <main class="main-content">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ 'success' if category == 'success' else 'error' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="page-header">
+      <h1>Mark Attendance</h1>
+      <p>Record daily student attendance</p>
+    </div>
+
+    <!-- Date / subject filter -->
+    <div class="panel">
+      <form action="{{ url_for('attendance') }}" method="GET" class="attendance-controls" id="filterForm">
+        <div class="form-group">
+          <label for="date">Date</label>
+          <input type="date" id="date" name="date" value="{{ selected_date }}" onchange="document.getElementById('filterForm').submit();">
+        </div>
+        <div class="form-group">
+          <label for="subject">Subject</label>
+          <select id="subject" name="subject" onchange="document.getElementById('filterForm').submit();">
+            {% for subj in subjects %}
+              <option value="{{ subj }}" {{ 'selected' if subj == selected_subject else '' }}>{{ subj }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </form>
+    </div>
+
+    <!-- Attendance table -->
+    <div class="panel">
+      {% if students|length == 0 %}
+        <div class="empty-state">
+          <div class="empty-icon">👨‍🎓</div>
+          <p>No students found. Please add students first.</p>
+          <a href="{{ url_for('students') }}" class="btn btn-primary">➕ Add Student</a>
+        </div>
+      {% else %}
+        <form action="{{ url_for('save_attendance') }}" method="POST">
+          <input type="hidden" name="date" value="{{ selected_date }}">
+          <input type="hidden" name="subject" value="{{ selected_subject }}">
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Student Name</th>
+                  <th>Roll Number</th>
+                  <th>Department</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for student in students %}
+                {% set current_status = existing_status.get(student['id'], 'Absent') %}
+                <tr>
+                  <td>{{ student['id'] }}</td>
+                  <td>{{ student['name'] }}</td>
+                  <td>{{ student['roll_number'] }}</td>
+                  <td>{{ student['department'] }}</td>
+                  <td>
+                    <div class="status-options">
+                      <label class="status-option present-label">
+                        <input type="radio" name="status_{{ student['id'] }}" value="Present" {{ 'checked' if current_status == 'Present' else '' }}>
+                        Present
+                      </label>
+                      <label class="status-option absent-label">
+                        <input type="radio" name="status_{{ student['id'] }}" value="Absent" {{ 'checked' if current_status == 'Absent' else '' }}>
+                        Absent
+                      </label>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">💾 Save Attendance</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,537 @@
+```html
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Reports - Student Attendance Management</title>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+</head>
+
+<body>
+
+<div class="app-container">
+
+  <div class="mobile-topbar">
+
+    <span class="brand">🎓 Attendance Management</span>
+
+    <button
+        type="button"
+        class="menu-toggle"
+        onclick="toggleSidebar()"
+    >
+        ☰
+    </button>
+
+  </div>
+
+
+  <div
+      class="sidebar-overlay"
+      id="sidebarOverlay"
+      onclick="closeSidebar()"
+  ></div>
+
+
+  <aside class="sidebar" id="sidebar">
+
+    <div class="sidebar-header">
+        🎓 Attendance Management
+    </div>
+
+    <ul class="sidebar-nav">
+
+      <li>
+        <a
+            href="{{ url_for('index') }}"
+            class="{{ 'active' if active_page == 'dashboard' else '' }}"
+        >
+            🏠 Dashboard
+        </a>
+      </li>
+
+      <li>
+        <a
+            href="{{ url_for('students') }}"
+            class="{{ 'active' if active_page == 'students' else '' }}"
+        >
+            👨‍🎓 Students
+        </a>
+      </li>
+
+      <li>
+        <a
+            href="{{ url_for('attendance') }}"
+            class="{{ 'active' if active_page == 'attendance' else '' }}"
+        >
+            ✅ Attendance
+        </a>
+      </li>
+
+      <li>
+        <a
+            href="{{ url_for('reports') }}"
+            class="{{ 'active' if active_page == 'reports' else '' }}"
+        >
+            📊 Reports
+        </a>
+      </li>
+
+    </ul>
+
+  </aside>
+
+
+  <main class="main-content">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+
+      {% if messages %}
+
+        <div class="flash-list">
+
+          {% for category, message in messages %}
+
+            <div class="flash flash-{{ 'success' if category == 'success' else 'error' }}">
+                {{ message }}
+            </div>
+
+          {% endfor %}
+
+        </div>
+
+      {% endif %}
+
+    {% endwith %}
+
+
+    <div class="page-header">
+
+      <h1>
+        Attendance Reports
+      </h1>
+
+      <p>
+        Analyze attendance performance
+      </p>
+
+    </div>
+
+
+    <!-- Section 1: Subject-wise analytics -->
+
+    <div class="panel">
+
+      <div class="panel-title">
+        Subject-wise Analytics
+      </div>
+
+      <form
+          action="{{ url_for('reports') }}"
+          method="GET"
+          id="subjectForm"
+      >
+
+        <div
+            class="form-group"
+            style="max-width: 280px;"
+        >
+
+          <label for="subject">
+            Select Subject
+          </label>
+
+          <select
+              id="subject"
+              name="subject"
+              onchange="document.getElementById('subjectForm').submit();"
+          >
+
+            {% for subj in subjects %}
+
+              <option
+                  value="{{ subj }}"
+                  {{ 'selected' if subj == selected_subject else '' }}
+              >
+                  {{ subj }}
+              </option>
+
+            {% endfor %}
+
+          </select>
+
+        </div>
+
+      </form>
+
+
+      <div class="reports-analytics-grid">
+
+        <div>
+
+          <div class="analytics-stats">
+
+            <div class="mini-stat">
+
+              <div class="mini-value">
+                {{ total_records }}
+              </div>
+
+              <div class="mini-label">
+                Total Records
+              </div>
+
+            </div>
+
+
+            <div class="mini-stat">
+
+              <div class="mini-value">
+                {{ present_count }}
+              </div>
+
+              <div class="mini-label">
+                Present
+              </div>
+
+            </div>
+
+
+            <div class="mini-stat">
+
+              <div class="mini-value">
+                {{ absent_count }}
+              </div>
+
+              <div class="mini-label">
+                Absent
+              </div>
+
+            </div>
+
+
+            <div class="mini-stat">
+
+              <div class="mini-value">
+                {{ subject_percentage }}%
+              </div>
+
+              <div class="mini-label">
+                Attendance %
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div
+            class="chart-wrap"
+            style="height: 220px;"
+        >
+
+          <canvas id="subjectChart"></canvas>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <!-- Section 2: Student attendance summary -->
+
+    <div class="panel">
+
+      <div class="panel-title">
+        Student Attendance Summary
+      </div>
+
+
+      {% if summary|length == 0 %}
+
+        <div class="empty-state">
+
+          <div class="empty-icon">
+            📊
+          </div>
+
+          <p>
+            No students found. Add students to see attendance reports.
+          </p>
+
+        </div>
+
+      {% else %}
+
+        <div class="table-wrap">
+
+          <table>
+
+            <thead>
+
+              <tr>
+
+                <th>
+                  Student Name
+                </th>
+
+                <th>
+                  Roll Number
+                </th>
+
+                <th>
+                  Department
+                </th>
+
+                <th>
+                  Year
+                </th>
+
+                <th>
+                  Total Classes
+                </th>
+
+                <th>
+                  Present
+                </th>
+
+                <th>
+                  Absent
+                </th>
+
+                <th>
+                  Attendance %
+                </th>
+
+                <th>
+                  Status
+                </th>
+
+              </tr>
+
+            </thead>
+
+
+            <tbody>
+
+              {% for s in summary %}
+
+              <tr>
+
+                <td>
+                  {{ s['name'] }}
+                </td>
+
+                <td>
+                  {{ s['roll_number'] }}
+                </td>
+
+                <td>
+                  {{ s['department'] }}
+                </td>
+
+                <td>
+                  {{ s['year'] }}
+                </td>
+
+                <td>
+                  {{ s['total'] }}
+                </td>
+
+                <td>
+                  {{ s['present'] }}
+                </td>
+
+                <td>
+                  {{ s['absent'] }}
+                </td>
+
+                <td>
+                  {{ s['percentage'] }}%
+                </td>
+
+                <td>
+
+                  {% if s['badge'] == 'Good' %}
+
+                    <span class="badge badge-good">
+                      Good
+                    </span>
+
+                  {% elif s['badge'] == 'Low' %}
+
+                    <span class="badge badge-low">
+                      Low
+                    </span>
+
+                  {% else %}
+
+                    <span class="badge badge-none">
+                      No Data
+                    </span>
+
+                  {% endif %}
+
+                </td>
+
+              </tr>
+
+              {% endfor %}
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      {% endif %}
+
+    </div>
+
+
+    <!-- Section 3: Download reports -->
+
+    <div class="panel">
+
+      <div class="panel-title">
+        Download Reports
+      </div>
+
+      <div class="download-buttons">
+
+        <a
+            href="{{ url_for('download_report') }}"
+            class="btn btn-primary"
+        >
+            📥 Download CSV
+        </a>
+
+        <a
+            href="{{ url_for('download_excel') }}"
+            class="btn btn-secondary"
+        >
+            📊 Download Excel
+        </a>
+
+      </div>
+
+    </div>
+
+  </main>
+
+</div>
+
+
+<!-- Chart data -->
+
+<div
+    id="subjectChartData"
+    data-present="{{ present_count | default(0) }}"
+    data-absent="{{ absent_count | default(0) }}"
+    style="display: none;"
+></div>
+
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const subjectCtx =
+        document.getElementById("subjectChart");
+
+    if (!subjectCtx) {
+        return;
+    }
+
+
+    const chartData =
+        document.getElementById("subjectChartData");
+
+    if (!chartData) {
+        return;
+    }
+
+
+    const presentCount =
+        Number(chartData.dataset.present);
+
+    const absentCount =
+        Number(chartData.dataset.absent);
+
+
+    new Chart(subjectCtx, {
+
+        type: "doughnut",
+
+        data: {
+
+            labels: [
+                "Present",
+                "Absent"
+            ],
+
+            datasets: [
+
+                {
+
+                    data: [
+                        presentCount,
+                        absentCount
+                    ],
+
+                    backgroundColor: [
+                        "#16A34A",
+                        "#DC2626"
+                    ],
+
+                    borderWidth: 0
+
+                }
+
+            ]
+
+        },
+
+        options: {
+
+            responsive: true,
+
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+                    position: "bottom"
+                }
+
+            }
+
+        }
+
+    });
+
+});
+
+</script>
+
+
+</body>
+
+</html>
+```

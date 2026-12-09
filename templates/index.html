@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard - Student Attendance Management</title>
+
+    <!-- MAIN CSS -->
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+
+    <!-- CHART.JS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- MOBILE TOP BAR -->
+    <div class="mobile-topbar">
+
+        <span class="brand">
+            🎓 Attendance Management
+        </span>
+
+        <button
+            type="button"
+            class="menu-toggle"
+            onclick="toggleSidebar()"
+            aria-label="Open menu"
+        >
+            ☰
+        </button>
+
+    </div>
+
+
+    <!-- SIDEBAR OVERLAY -->
+    <div
+        class="sidebar-overlay"
+        id="sidebarOverlay"
+        onclick="closeSidebar()"
+    ></div>
+
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <div class="sidebar-header">
+            🎓 Attendance Management
+        </div>
+
+        <ul class="sidebar-nav">
+
+            <li>
+                <a
+                    href="{{ url_for('index') }}"
+                    class="{{ 'active' if active_page == 'dashboard' else '' }}"
+                >
+                    🏠 Dashboard
+                </a>
+            </li>
+
+            <li>
+                <a
+                    href="{{ url_for('students') }}"
+                    class="{{ 'active' if active_page == 'students' else '' }}"
+                >
+                    👨‍🎓 Students
+                </a>
+            </li>
+
+            <li>
+                <a
+                    href="{{ url_for('attendance') }}"
+                    class="{{ 'active' if active_page == 'attendance' else '' }}"
+                >
+                    ✅ Attendance
+                </a>
+            </li>
+
+            <li>
+                <a
+                    href="{{ url_for('reports') }}"
+                    class="{{ 'active' if active_page == 'reports' else '' }}"
+                >
+                    📊 Reports
+                </a>
+            </li>
+
+        </ul>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+
+            {% if messages %}
+
+                <div class="flash-list">
+
+                    {% for category, message in messages %}
+
+                        <div class="flash flash-{{ 'success' if category == 'success' else 'error' }}">
+                            {{ message }}
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% endif %}
+
+        {% endwith %}
+
+
+        <!-- PAGE HEADER -->
+        <div class="page-header">
+
+            <h1>
+                Student Attendance Dashboard
+            </h1>
+
+            <p>
+                Monitor student attendance and performance
+            </p>
+
+        </div>
+
+
+        <!-- STAT CARDS -->
+        <div class="stats-grid">
+
+            <div class="stat-card">
+
+                <div class="stat-icon">
+                    👨‍🎓
+                </div>
+
+                <div class="stat-value">
+                    {{ total_students }}
+                </div>
+
+                <div class="stat-label">
+                    Total Students
+                </div>
+
+            </div>
+
+
+            <div class="stat-card">
+
+                <div class="stat-icon">
+                    ✅
+                </div>
+
+                <div class="stat-value">
+                    {{ present_today }}
+                </div>
+
+                <div class="stat-label">
+                    Present Today
+                </div>
+
+            </div>
+
+
+            <div class="stat-card">
+
+                <div class="stat-icon">
+                    📈
+                </div>
+
+                <div class="stat-value">
+                    {{ average_attendance }}%
+                </div>
+
+                <div class="stat-label">
+                    Average Attendance
+                </div>
+
+            </div>
+
+
+            <div class="stat-card low">
+
+                <div class="stat-icon">
+                    ⚠️
+                </div>
+
+                <div class="stat-value">
+                    {{ low_attendance_count }}
+                </div>
+
+                <div class="stat-label">
+                    Low Attendance
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- DASHBOARD -->
+        <div class="dashboard-grid">
+
+            <!-- ATTENDANCE CHART -->
+            <div class="panel">
+
+                <div class="panel-title">
+                    Attendance Overview
+                </div>
+
+                <div class="chart-wrap">
+
+                    <canvas id="attendanceChart"></canvas>
+
+                </div>
+
+            </div>
+
+
+            <!-- QUICK ACTIONS -->
+            <div class="panel">
+
+                <div class="panel-title">
+                    Quick Actions
+                </div>
+
+                <div class="quick-actions">
+
+                    <a
+                        href="{{ url_for('students') }}"
+                        class="btn btn-primary btn-block"
+                    >
+                        ➕ Add Student
+                    </a>
+
+                    <a
+                        href="{{ url_for('attendance') }}"
+                        class="btn btn-secondary btn-block"
+                    >
+                        ✅ Mark Attendance
+                    </a>
+
+                    <a
+                        href="{{ url_for('reports') }}"
+                        class="btn btn-secondary btn-block"
+                    >
+                        📊 View Reports
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- CHART DATA -->
+        <div
+            id="attendanceChartData"
+            data-present="{{ chart_present | default(0) }}"
+            data-absent="{{ chart_absent | default(0) }}"
+            style="display: none;"
+        ></div>
+
+    </main>
+
+</div>
+
+
+<!-- MAIN JAVASCRIPT -->
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+
+<!-- SIDEBAR JAVASCRIPT -->
+<script>
+
+function toggleSidebar() {
+
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("sidebarOverlay");
+
+    if (!sidebar || !overlay) {
+        return;
+    }
+
+    sidebar.classList.toggle("open");
+    overlay.classList.toggle("show");
+}
+
+
+function closeSidebar() {
+
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("sidebarOverlay");
+
+    if (!sidebar || !overlay) {
+        return;
+    }
+
+    sidebar.classList.remove("open");
+    overlay.classList.remove("show");
+}
+
+</script>
+
+
+<!-- ATTENDANCE CHART -->
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const attendanceCanvas =
+        document.getElementById("attendanceChart");
+
+    if (!attendanceCanvas) {
+        return;
+    }
+
+    const chartData =
+        document.getElementById("attendanceChartData");
+
+    if (!chartData) {
+        return;
+    }
+
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js was not loaded.");
+        return;
+    }
+
+    const presentCount =
+        Number(chartData.dataset.present) || 0;
+
+    const absentCount =
+        Number(chartData.dataset.absent) || 0;
+
+    new Chart(attendanceCanvas, {
+
+        type: "doughnut",
+
+        data: {
+
+            labels: [
+                "Present",
+                "Absent"
+            ],
+
+            datasets: [
+                {
+                    data: [
+                        presentCount,
+                        absentCount
+                    ],
+
+                    backgroundColor: [
+                        "#22c55e",
+                        "#ef4444"
+                    ],
+
+                    borderWidth: 0,
+
+                    hoverOffset: 8
+                }
+            ]
+
+        },
+
+        options: {
+
+            responsive: true,
+
+            maintainAspectRatio: false,
+
+            cutout: "68%",
+
+            plugins: {
+
+                legend: {
+
+                    position: "bottom",
+
+                    labels: {
+                        color: "#cbd5e1",
+
+                        padding: 20,
+
+                        font: {
+                            size: 13
+                        }
+                    }
+
+                }
+
+            }
+        }
+
+    });
+
+});
+
+</script>
+
+</body>
+</html>
